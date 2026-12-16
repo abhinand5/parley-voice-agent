@@ -6,7 +6,7 @@ It has been tested on an AMD Radeon AI PRO R9700 (ROCm + Vulkan) and an NVIDIA R
 
 ![Parley full-duplex call running on an AMD Radeon AI PRO R9700 alongside btop](assets/hero.png)
 
-Watch the 1080p60 demo clip in the [v0.1.0 release assets](https://github.com/abhinand5/parley-voice-agent/releases/tag/v0.1.0). In the clip, the agent searches live AI news, handles a mid-sentence barge-in (133 ms response latency) to read live R9700 GPU telemetry from sysfs, runs Python to compare 24/7 home power cost against cloud GPU rentals, and renders the result as an interactive dark-mode SVG chart.
+Watch the 1080p60 demo clip in the [v0.1.0 release assets](https://github.com/abhinand5/parley-voice-agent/releases/tag/v0.1.0). In the clip, the agent searches live AI news, handles a mid-sentence barge-in (18 ms response latency) to read live R9700 GPU telemetry from sysfs, runs Python to compare 24/7 home power cost against renting a cloud RTX 4090, and renders the result as an interactive dark-mode SVG chart.
 
 ![Locally generated home vs cloud GPU cost chart rendered by Parley](assets/dashboard.png)
 

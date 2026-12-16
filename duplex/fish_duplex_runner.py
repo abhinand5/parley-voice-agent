@@ -131,7 +131,11 @@ def run():
     _OrigSession._configure = _patched_configure
 
     _SCALE_WORDS = {"K": "thousand", "M": "million", "B": "billion"}
+    _cents = lambda s: int(s) * 10 if len(s) == 1 else int(s)
     _TTS_UNIT_SUBS = [
+        (re.compile(r"\$0\.(\d{1,2})\s*/\s*(?:hr|hour)\b", re.I), lambda m: f"{_cents(m.group(1))} cents an hour"),
+        (re.compile(r"\$0\.(\d{1,2})\s*/\s*kWh\b", re.I), lambda m: f"{_cents(m.group(1))} cents per kilowatt hour"),
+        (re.compile(r"\$0\.(\d{1,2})\b"), lambda m: f"{_cents(m.group(1))} cents"),
         (re.compile(r"\$(\d[\d,]*(?:\.\d+)?)\s*/\s*(?:yr|year)\b", re.I), r"\1 dollars a year"),
         (re.compile(r"\$(\d[\d,]*(?:\.\d+)?)\s*/\s*(?:mo|month)\b", re.I), r"\1 dollars a month"),
         (re.compile(r"\$(\d[\d,]*(?:\.\d+)?)\s*/\s*(?:hr|hour)\b", re.I), r"\1 dollars an hour"),
