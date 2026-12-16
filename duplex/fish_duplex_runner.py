@@ -130,7 +130,20 @@ def run():
 
     _OrigSession._configure = _patched_configure
 
+    _SCALE_WORDS = {"K": "thousand", "M": "million", "B": "billion"}
     _TTS_UNIT_SUBS = [
+        (re.compile(r"\$(\d[\d,]*(?:\.\d+)?)\s*/\s*(?:yr|year)\b", re.I), r"\1 dollars a year"),
+        (re.compile(r"\$(\d[\d,]*(?:\.\d+)?)\s*/\s*(?:mo|month)\b", re.I), r"\1 dollars a month"),
+        (re.compile(r"\$(\d[\d,]*(?:\.\d+)?)\s*/\s*(?:hr|hour)\b", re.I), r"\1 dollars an hour"),
+        (re.compile(r"\$(\d[\d,]*(?:\.\d+)?)\s*/\s*kWh\b", re.I), r"\1 dollars per kilowatt hour"),
+        (re.compile(r"\$(\d[\d,]*(?:\.\d+)?)\s*([KMB])\b"), lambda m: f"{m.group(1)} {_SCALE_WORDS[m.group(2)]} dollars"),
+        (re.compile(r"\$(\d[\d,]*(?:\.\d+)?)\b"), r"\1 dollars"),
+        (re.compile(r"€(\d[\d,]*(?:\.\d+)?)\b"), r"\1 euros"),
+        (re.compile(r"£(\d[\d,]*(?:\.\d+)?)\b"), r"\1 pounds"),
+        (re.compile(r"₹(\d[\d,]*(?:\.\d+)?)\b"), r"\1 rupees"),
+        (re.compile(r"¥(\d[\d,]*(?:\.\d+)?)\b"), r"\1 yen"),
+        (re.compile(r"\b(\d+(?:\.\d+)?)\s*%"), r"\1 percent"),
+        (re.compile(r"\bkWh\b", re.I), "kilowatt hours"),
         (re.compile(r"\b(\d+(?:\.\d+)?)\s*(?:GiB|GB)/s\b", re.I), r"\1 gigabytes per second"),
         (re.compile(r"\b(\d+(?:\.\d+)?)\s*(?:MiB|MB)/s\b", re.I), r"\1 megabytes per second"),
         (re.compile(r"\b(\d+(?:\.\d+)?)\s*tok(?:ens?)?/s\b", re.I), r"\1 tokens per second"),
