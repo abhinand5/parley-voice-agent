@@ -4,6 +4,12 @@ Parley is a local full-duplex voice agent and chat app built around Fish Audio R
 
 It has been tested on an AMD Radeon AI PRO R9700 (ROCm + Vulkan) and an NVIDIA RTX 5090 (CUDA).
 
+![Parley full-duplex call running on an AMD Radeon AI PRO R9700 alongside btop](assets/hero.png)
+
+Watch the 1080p60 demo clip in the [v0.1.0 release assets](https://github.com/abhinand5/parley-voice-agent/releases/tag/v0.1.0). In the clip, the agent reads live GPU telemetry from sysfs, runs a Python script to compute Qwen 35B-A3B KV-cache footprints, renders an interactive dark-mode SVG chart locally, and answers a follow-up question against the card's actual free VRAM.
+
+![Locally generated KV-cache VRAM chart rendered by Parley](assets/dashboard.png)
+
 ## What is in the repo
 
 The repo has two parts:
