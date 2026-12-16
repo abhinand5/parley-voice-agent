@@ -341,33 +341,59 @@ const CHART_COLORS = ['#f97316', '#38bdf8', '#a78bfa', '#34d399', '#fb7185', '#f
 function fmtVal(v, unit = '') {
   const num = Number(v);
   if (!Number.isFinite(num)) return String(v);
-  const s = Math.abs(num) >= 100 ? Math.round(num).toLocaleString('en-US') : Math.abs(num) >= 10 ? num.toFixed(1).replace(/\.0$/, '') : num.toFixed(2).replace(/\.?0+$/, '');
-  return unit ? `${s}${unit.startsWith(' ') || unit === '%' ? '' : ' '}${unit}` : s;
+  const abs = Math.abs(num);
+  const s = abs >= 100 ? Math.round(num).toLocaleString('en-US') : abs >= 10 ? num.toFixed(1).replace(/\.0$/, '') : num.toFixed(2).replace(/\.?0+$/, '');
+  const u = String(unit || '').trim();
+  if (!u) return s;
+  if (u === '$' || u.toUpperCase() === 'USD') return `$${s}`;
+  if (u === '$/yr' || u === '$/year') return `$${s}/yr`;
+  if (u === '%') return `${s}%`;
+  return `${s} ${u}`;
+}
+
+function niceCeil(val) {
+  if (val <= 0) return 1;
+  const exp = Math.pow(10, Math.floor(Math.log10(val)));
+  const frac = val / exp;
+  const nice = frac <= 1 ? 1 : frac <= 1.2 ? 1.2 : frac <= 1.5 ? 1.5 : frac <= 2 ? 2 : frac <= 2.5 ? 2.5 : frac <= 3 ? 3 : frac <= 4 ? 4 : frac <= 5 ? 5 : frac <= 6 ? 6 : frac <= 8 ? 8 : 10;
+  return nice * exp;
 }
 
 function buildChartHtml({ title, subtitle, chartType, labels, unit, series, metrics, notes }) {
+  // Deduplicate identical series (models sometimes duplicate a 1-series bar chart to vary colors)
+  const deduped = [];
+  const seenSeries = new Set();
+  for (const s of series) {
+    const sig = JSON.stringify(s.values);
+    if (seenSeries.has(sig) && series.length > 1) continue;
+    seenSeries.add(sig);
+    deduped.push(s);
+  }
+  const cleanSeries = deduped.length ? deduped : series;
+
   const W = 880;
   const H = 370;
-  const pad = { top: 28, right: 24, bottom: 54, left: 68 };
-  const plotW = W - pad.left - pad.right;
-  const plotH = H - pad.top - pad.bottom;
-
-  const allVals = series.flatMap((s) => s.values.map(Number).filter(Number.isFinite));
+  const allVals = cleanSeries.flatMap((s) => s.values.map(Number).filter(Number.isFinite));
   const rawMax = Math.max(1e-6, ...allVals, 0);
   const rawMin = Math.min(0, ...allVals);
-  const span = rawMax - rawMin || 1;
-  const yMax = rawMax + span * 0.12;
-  const yMin = rawMin < 0 ? rawMin - span * 0.1 : 0;
+  const yMax = niceCeil(rawMax * 1.12);
+  const yMin = rawMin < 0 ? -niceCeil(Math.abs(rawMin) * 1.1) : 0;
+
+  const tickVals = [0, 1, 2, 3, 4].map((i) => yMin + ((yMax - yMin) * i) / 4);
+  const tickStrs = tickVals.map((v) => fmtVal(v, unit));
+  const maxTickLen = Math.max(...tickStrs.map((t) => t.length), 4);
+  const pad = { top: 28, right: 28, bottom: 54, left: Math.max(76, Math.min(130, maxTickLen * 8 + 18)) };
+  const plotW = W - pad.left - pad.right;
+  const plotH = H - pad.top - pad.bottom;
   const yOf = (v) => pad.top + plotH - ((v - yMin) / (yMax - yMin || 1)) * plotH;
 
-  // Gridlines (5 ticks)
+  // Gridlines (5 clean ticks)
   const gridParts = [];
   for (let i = 0; i <= 4; i++) {
-    const val = yMin + ((yMax - yMin) * i) / 4;
-    const y = yOf(val);
+    const y = yOf(tickVals[i]);
     gridParts.push(
       `<line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="#26262a" stroke-dasharray="${i === 0 ? '' : '3 4'}"/>`,
-      `<text x="${pad.left - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#8b8b96" font-size="12" font-family="ui-monospace,SFMono-Regular,monospace">${escHtml(fmtVal(val, unit))}</text>`,
+      `<text x="${pad.left - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#8b8b96" font-size="12" font-family="ui-monospace,SFMono-Regular,monospace">${escHtml(tickStrs[i])}</text>`,
     );
   }
 
@@ -382,7 +408,7 @@ function buildChartHtml({ title, subtitle, chartType, labels, unit, series, metr
   // Series SVG elements
   const shapes = [];
   if (chartType === 'line') {
-    series.forEach((s, si) => {
+    cleanSeries.forEach((s, si) => {
       const col = s.color || CHART_COLORS[si % CHART_COLORS.length];
       const pts = labels.map((_, i) => {
         const v = Number(s.values[i] ?? 0);
@@ -400,32 +426,37 @@ function buildChartHtml({ title, subtitle, chartType, labels, unit, series, metr
       }
     });
   } else {
-    const m = Math.max(1, series.length);
-    const groupW = Math.min(stepX * 0.72, m * 56);
+    const m = Math.max(1, cleanSeries.length);
+    const groupW = Math.min(stepX * 0.62, m === 1 ? 84 : m * 56);
     const barGap = m > 1 ? 6 : 0;
-    const barW = Math.max(10, (groupW - barGap * (m - 1)) / m);
+    const barW = Math.max(14, (groupW - barGap * (m - 1)) / m);
     const baseY = yOf(0);
     labels.forEach((lbl, i) => {
       const gx = pad.left + stepX * (i + 0.5) - groupW / 2;
-      series.forEach((s, si) => {
+      cleanSeries.forEach((s, si) => {
         const v = Number(s.values[i] ?? 0);
-        const col = s.color || CHART_COLORS[si % CHART_COLORS.length];
+        const col = m === 1 ? CHART_COLORS[i % CHART_COLORS.length] : (s.color || CHART_COLORS[si % CHART_COLORS.length]);
         const x = gx + si * (barW + barGap);
         const y = v >= 0 ? yOf(v) : baseY;
-        const h = Math.max(2, Math.abs(yOf(v) - baseY));
+        const h = Math.max(4, Math.abs(yOf(v) - baseY));
         shapes.push(
           `<g><title>${escHtml(`${s.name} · ${lbl}: ${fmtVal(v, unit)}`)}</title>` +
-          `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="6" fill="${escHtml(col)}" opacity="0.92"/>` +
-          `<text x="${(x + barW / 2).toFixed(1)}" y="${(y - 7).toFixed(1)}" text-anchor="middle" fill="#e5e5ec" font-size="11.5" font-family="ui-monospace,SFMono-Regular,monospace">${escHtml(fmtVal(v, unit))}</text></g>`,
+          `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="7" fill="${escHtml(col)}" opacity="0.93"/>` +
+          `<text x="${(x + barW / 2).toFixed(1)}" y="${(y - 8).toFixed(1)}" text-anchor="middle" fill="#e5e5ec" font-size="12" font-weight="600" font-family="ui-monospace,SFMono-Regular,monospace">${escHtml(fmtVal(v, unit))}</text></g>`,
         );
       });
     });
   }
 
-  const legend = series.map((s, si) => {
-    const col = s.color || CHART_COLORS[si % CHART_COLORS.length];
-    return `<span class="leg"><i style="background:${escHtml(col)}"></i>${escHtml(s.name)}</span>`;
-  }).join('');
+  const legend = cleanSeries.length > 1
+    ? cleanSeries.map((s, si) => {
+        const col = s.color || CHART_COLORS[si % CHART_COLORS.length];
+        return `<span class="leg"><i style="background:${escHtml(col)}"></i>${escHtml(s.name)}</span>`;
+      }).join('')
+    : labels.map((lbl, i) => {
+        const col = CHART_COLORS[i % CHART_COLORS.length];
+        return `<span class="leg"><i style="background:${escHtml(col)}"></i>${escHtml(lbl)}</span>`;
+      }).join('');
 
   const kpiHtml = metrics.length
     ? `<div class="kpis">${metrics.slice(0, 4).map((m) =>
