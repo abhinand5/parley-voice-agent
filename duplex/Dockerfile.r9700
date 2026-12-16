@@ -1,0 +1,34 @@
+# Fish Audio Realtime1-Mini full-duplex container for AMD Radeon AI PRO R9700 (gfx1201, ROCm).
+#
+# Override BASE_IMAGE if you already have a local ROCm PyTorch image (saves re-downloading PyTorch):
+#   docker build -f duplex/Dockerfile.r9700 --build-arg BASE_IMAGE=your-rocm-torch-image -t fish-duplex-r9700:latest duplex
+ARG BASE_IMAGE=rocm/pytorch:rocm7.0_ubuntu24.04_py3.12_pytorch_release_2.8.0
+FROM ${BASE_IMAGE}
+
+ARG MAX_JOBS=4
+ARG PYTORCH_ROCM_ARCH=gfx1201
+ENV PATH=${ROCM_PATH:-/opt/rocm}/bin:$PATH \
+    PYTORCH_ROCM_ARCH=${PYTORCH_ROCM_ARCH} \
+    ROCPROFILER_REGISTER_ENABLED=0 \
+    EXL3_GRAPHS=0 \
+    EXL3_HC_FOLD=1
+
+RUN pip install --no-cache-dir --upgrade-strategy only-if-needed \
+    fastapi uvicorn aiohttp marisa-trie soxr av pillow pyyaml safetensors transformers
+
+# Upstream ExLlamaV3 v1.7.4 (RDNA/ROCm support) + Fish Realtime duplex orchestrator
+RUN mkdir -p /opt/fish && \
+    git clone --depth 1 --branch v1.7.4 https://github.com/turboderp-org/exllamav3.git /opt/fish/exllamav3 && \
+    git clone --depth 1 https://github.com/fishaudio/fish-realtime.git /opt/fish/fish-realtime
+
+WORKDIR /opt/fish/exllamav3
+RUN export PATH=${ROCM_PATH:-/opt/rocm}/bin:$PATH CMAKE_PREFIX_PATH=${ROCM_PATH:-/opt/rocm} MAX_JOBS=${MAX_JOBS} PYTORCH_ROCM_ARCH=${PYTORCH_ROCM_ARCH} && \
+    python3 setup.py build_ext --inplace && \
+    python3 -c "import sys; sys.path.insert(0, '/opt/fish/exllamav3'); import exllamav3; print('EXL3 ROCm ready:', exllamav3.__file__)"
+
+COPY . /opt/fish/recipe/
+ENV PYTHONPATH=/opt/fish/exllamav3:/opt/fish/fish-realtime/realtime:/opt/fish/recipe
+WORKDIR /opt/fish/recipe
+
+ENTRYPOINT []
+CMD ["bash"]

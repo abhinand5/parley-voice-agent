@@ -1,0 +1,14 @@
+# Fish Audio Realtime1-Mini-Thinker (35B-A3B Qwen3.5-MoE) — High-Quality <=20GB EXL3 Recipe
+# - All 256 routed MoE experts across 40 layers: 4.0 bpw (mul1 codebook, --moe_affinity_eps 0.01)
+# - All 30 Gated DeltaNet + 10 Full-Attention + 40 Shared Experts: 8.0 bpw (virtually lossless)
+# - in_proj_a/b, mlp.gate, shared_expert_gate: automatically kept unquantized FP16/BF16 by ExLlamaV3
+# - lm_head: 8.0 bpw (fixes aktor-lab 4-bit head KL drift)
+# - embed_tokens + all 525 causal audio encoder tensors: untouched BF16
+# - MTP omitted from runtime (saves 3.77 GiB VRAM)
+target_bpw: 4.17
+head_bits: 8
+tensors:
+  "*.mlp.experts.*": 4
+  "*.mlp.shared_expert.*": 8
+  "*.linear_attn.*": 8
+  "*.self_attn.*": 8

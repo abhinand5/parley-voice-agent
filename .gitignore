@@ -1,0 +1,9 @@
+node_modules/
+dist/
+data/
+.claude/
+*.tsbuildinfo
+**/__pycache__/
+*.pyc
+.env
+.DS_Store

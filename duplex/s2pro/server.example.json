@@ -1,0 +1,20 @@
+{
+  "host": "127.0.0.1",
+  "port": 8081,
+  "voices_dir": "./voices",
+  "models": [
+    {
+      "id": "fish-s2-pro",
+      "family": "fish_audio",
+      "task": "clon",
+      "mode": "streaming",
+      "backend": "vulkan",
+      "path": "/path/to/models/fish-realtime1-mini/Fish-Audio-S2-Pro-Q4_K-GGUF-audiocpp/fish-audio-s2-pro-q4_k.gguf",
+      "preload": true,
+      "default_voice_preset": {
+        "voice_ref": "./voices/agent.wav",
+        "reference_text": "Copy the transcript from duplex/s2pro/agent.txt here."
+      }
+    }
+  ]
+}

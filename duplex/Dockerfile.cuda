@@ -1,0 +1,33 @@
+# Fish Audio Realtime1-Mini full-duplex container for NVIDIA 32 GB GPUs (RTX 5090 / Blackwell, CUDA 12.8).
+#
+# Build:
+#   docker build -f duplex/Dockerfile.cuda -t fish-duplex-cuda:latest duplex
+ARG BASE_IMAGE=pytorch/pytorch:2.7.0-cuda12.8-cudnn9-devel
+FROM ${BASE_IMAGE}
+
+ARG MAX_JOBS=8
+ARG TORCH_CUDA_ARCH_LIST="12.0"
+ENV TORCH_CUDA_ARCH_LIST=${TORCH_CUDA_ARCH_LIST} \
+    PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+RUN apt-get update && apt-get install -y --no-install-recommends git curl build-essential && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN pip install --no-cache-dir \
+    fastapi uvicorn aiohttp marisa-trie soxr av pillow pyyaml safetensors transformers ninja
+
+# Upstream ExLlamaV3 v1.7.4 + Fish Realtime duplex orchestrator
+RUN mkdir -p /opt/fish && \
+    git clone --depth 1 --branch v1.7.4 https://github.com/turboderp-org/exllamav3.git /opt/fish/exllamav3 && \
+    git clone --depth 1 https://github.com/fishaudio/fish-realtime.git /opt/fish/fish-realtime
+
+WORKDIR /opt/fish/exllamav3
+RUN MAX_JOBS=${MAX_JOBS} python3 setup.py build_ext --inplace && \
+    python3 -c "import sys; sys.path.insert(0, '/opt/fish/exllamav3'); import exllamav3; print('EXL3 CUDA ready:', exllamav3.__file__)"
+
+COPY . /opt/fish/recipe/
+ENV PYTHONPATH=/opt/fish/exllamav3:/opt/fish/fish-realtime/realtime:/opt/fish/recipe
+WORKDIR /opt/fish/recipe
+
+ENTRYPOINT []
+CMD ["bash"]
